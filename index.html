@@ -89,7 +89,7 @@ let last=performance.now(),lastPaint=0;
 function frame(now){
   raf=0;
   if(document.hidden)return;
-  if(now-lastPaint<100){raf=requestAnimationFrame(frame);return}
+  if(now-lastPaint<16){raf=requestAnimationFrame(frame);return}
   lastPaint=now;
   const dt=Math.min(.05,(now-last)/1000);last=now;
   sx.setTransform(D,0,0,D,0,0);sx.clearRect(0,0,W,H);
