@@ -16,7 +16,7 @@ body{color:var(--ink);font:400 1.14rem/1.85 'Cormorant Garamond',Georgia,serif;-
 body::before{content:"";position:fixed;inset:-4%;z-index:-2;background:url(bg.jpg) center/cover no-repeat;animation:kb 50s ease-in-out infinite alternate}
 @keyframes kb{to{transform:scale(1.1) translate(-1.5%,1%)}}
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,rgba(6,10,16,.12),rgba(4,7,12,.8)),linear-gradient(rgba(8,12,18,.3),rgba(8,12,18,.55))}
-.grain{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+.grain{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:.035;mix-blend-mode:overlay;background:repeating-linear-gradient(0deg,rgba(255,255,255,.12) 0,rgba(255,255,255,.12) 1px,transparent 1px,transparent 3px)}
 main{position:relative;z-index:1;max-width:600px;margin:0 auto;padding:max(2.5rem,env(safe-area-inset-top)) 1.2rem calc(5rem + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:1.5rem}
 .hero{text-align:center;padding:3.4rem 0 .4rem}
 .avatar{position:relative;width:140px;height:140px;margin:0 auto 1.8rem;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.4),0 14px 40px rgba(0,0,0,.5),0 0 60px rgba(180,210,255,.18)}
@@ -44,13 +44,14 @@ h1{font-weight:300;font-size:clamp(3.6rem,17vw,6rem);line-height:1;letter-spacin
 #cs{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #cs{z-index:3}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#cs{display:none}}
+@media (max-width:600px){.glass{-webkit-backdrop-filter:blur(8px) saturate(110%);backdrop-filter:blur(8px) saturate(110%)}.gate{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}
 </style>
 </head>
 <body>
 <div class="gate" id="gate" role="button" tabindex="0" aria-label="Enter"><span>touch to enter</span></div>
 <div class="bar t"></div><div class="bar b"></div><div class="grain"></div>
 <canvas id="cs"></canvas>
-<audio id="a" src="xmas.wav" loop preload="auto"></audio>
+<audio id="a" src="xmas.wav" loop preload="none"></audio>
 
 <main>
   <header class="hero rv">
@@ -76,23 +77,29 @@ h1{font-weight:300;font-size:clamp(3.6rem,17vw,6rem);line-height:1;letter-spacin
 <script>
 const $=s=>document.querySelector(s),R=(x,y)=>x+Math.random()*(y-x),a=$('#a'),gate=$('#gate'),rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const cs=$('#cs'),sx=cs.getContext('2d');
-let W,H,D,F=[];
-function size(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cs.width=W*D;cs.height=H*D}
+let W,H,D,F=[],raf=0;
+function size(){D=Math.min(devicePixelRatio||1,innerWidth<600?1:1.5);W=innerWidth;H=innerHeight;cs.width=W*D;cs.height=H*D}
 function spr(soft){const r=32,c=document.createElement('canvas');c.width=c.height=r*2;const g=c.getContext('2d'),k=g.createRadialGradient(r,r,0,r,r,r);
   k.addColorStop(0,'rgba(255,255,255,'+(soft?.5:1)+')');k.addColorStop(soft?.25:.35,'rgba(255,255,255,'+(soft?.35:.7)+')');k.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=k;g.fillRect(0,0,r*2,r*2);return c}
 const S1=spr(0),S2=spr(1);
 function mk(){const z=Math.random();return{x:R(0,W),y:R(-H,H),z,r:1.4+z*z*9,v:14+z*50,p:R(0,6.28),a:.3+z*.55}}
 size();addEventListener('resize',size);
-F=Array.from({length:W<600?85:150},mk);
-let last=performance.now();
+F=Array.from({length:W<600?42:110},mk);
+let last=performance.now(),lastPaint=0;
 function frame(now){
+  raf=0;
+  if(document.hidden)return;
+  if(now-lastPaint<100){raf=requestAnimationFrame(frame);return}
+  lastPaint=now;
   const dt=Math.min(.05,(now-last)/1000);last=now;
   sx.setTransform(D,0,0,D,0,0);sx.clearRect(0,0,W,H);
   for(const f of F){f.y+=f.v*dt;f.x+=Math.sin(now/1700+f.p)*14*dt*(.4+f.z)+6*dt;
     if(f.y>H+20){f.y=-20;f.x=R(0,W)}if(f.x>W+20)f.x=-20;
     sx.globalAlpha=f.a*(f.z>.85?.55:1);const s=f.r*2.2;sx.drawImage(f.z>.85?S2:S1,f.x-s/2,f.y-s/2,s,s)}
-  requestAnimationFrame(frame)}
-if(!rm)requestAnimationFrame(frame);
+  raf=requestAnimationFrame(frame)}
+function startSnow(){if(!rm&&!document.hidden&&!raf){last=performance.now();raf=requestAnimationFrame(frame)}}
+function stopSnow(){if(raf){cancelAnimationFrame(raf);raf=0}}
+if(!rm){startSnow();document.addEventListener('visibilitychange',()=>document.hidden?stopSnow():startSnow())}
 function enter(){
   if(document.body.classList.contains('in'))return;
   document.body.classList.add('in');gate.classList.add('off');
@@ -103,7 +110,6 @@ function enter(){
   setTimeout(()=>rv.forEach(el=>el.style.transitionDelay=''),4000)}
 gate.onclick=enter;
 gate.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')enter()};
-a.volume=0;a.play().then(enter).catch(()=>{});
 </script>
 </body>
 </html>
